@@ -18,25 +18,24 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Extract portfolio project
         run: |
-          unzip -q ahmad-mutahir-portfolio-ready.zip -d extracted
-          PROJECT_DIR="$(find extracted -type f -name package.json -not -path '*/node_modules/*' -printf '%h\n' | head -n 1)"
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "Could not find package.json in the ready ZIP."
+          mkdir -p extracted
+          unzip -o ahmad-mutahir-portfolio-ready.zip -d extracted
+          PROJECT_DIR="$(dirname "$(find extracted -name package.json -print -quit)")"
+          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/package.json" ]; then
+            echo "Could not find package.json in the uploaded ZIP."
             exit 1
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Set up Node
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: '**/package-lock.json'
 
       - name: Install dependencies and build
         run: |
@@ -44,18 +43,10 @@ jobs:
           npm install
           npm run build
 
-      - name: Prepare Pages artifact
-        run: |
-          mkdir -p "$GITHUB_WORKSPACE/site"
-          cp -R "$PROJECT_DIR/dist/." "$GITHUB_WORKSPACE/site/"
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: ${{ env.PROJECT_DIR }}/dist
 
   deploy:
     environment:
